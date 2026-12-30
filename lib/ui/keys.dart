@@ -30,7 +30,7 @@ class Keys extends StatelessWidget {
     const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true): (_) => _jump(-10),
     const SingleActivator(LogicalKeyboardKey.arrowRight, control: true): (_) => _jump(10),
     const SingleActivator(LogicalKeyboardKey.keyF, control: true, includeRepeats: false): (_) {
-      Shell.goTo(2);
+      Shell.goTo(Shell.searchTab);
       SearchPage.typeIn();
     },
     const SingleActivator(LogicalKeyboardKey.keyP, control: true, includeRepeats: false): (c) {

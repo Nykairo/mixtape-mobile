@@ -172,7 +172,7 @@ class _HomePageState extends State<HomePage> {
                     SliverToBoxAdapter(child: _QuickPicks(_picks)),
                   ],
                   if (tapes.isNotEmpty || lib.liked.isNotEmpty) ...[
-                    SliverToBoxAdapter(child: SectionTitle('Your tapes', onMore: () => Shell.goTo(3))),
+                    SliverToBoxAdapter(child: SectionTitle('Your tapes', onMore: () => Shell.goTo(Shell.libraryTab))),
                     SliverToBoxAdapter(
                       child: SizedBox(
                         height: 176,
@@ -449,12 +449,12 @@ class _Welcome extends StatelessWidget {
               label: const Text('Sign in'),
             ),
           OutlinedButton.icon(
-            onPressed: () => Shell.goTo(2),
+            onPressed: () => Shell.goTo(Shell.searchTab),
             icon: const Icon(Icons.search_rounded),
             label: const Text('Search'),
           ),
           OutlinedButton.icon(
-            onPressed: () => Shell.goTo(1),
+            onPressed: () => Shell.goTo(Shell.samplesTab),
             icon: const Icon(Icons.auto_awesome_rounded),
             label: const Text('Samples'),
           ),

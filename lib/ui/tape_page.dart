@@ -7,7 +7,10 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../look.dart';
 import '../model.dart';
+import '../podcasts.dart';
 import 'pages.dart';
+import 'podcasts_page.dart';
+import 'shell.dart';
 import 'studio.dart';
 import 'widgets.dart';
 
@@ -106,7 +109,8 @@ class _TapePageState extends State<TapePage> {
                         tapeFor(seconds),
                         count(songs.length),
                         if (seconds > 0) _length(seconds),
-                        if (shown?.group != null) 'from the computer',
+                        if (shown?.group == 'Podcast') 'a show you follow',
+                        if (shown?.group == 'YouTube') 'from the computer',
                       ].join('  ·  '),
                       style: Look.ui(13.5, color: Look.muted),
                     ),
@@ -125,6 +129,16 @@ class _TapePageState extends State<TapePage> {
                       tooltip: 'Tape studio',
                       onPressed: () => StudioPage.open(context, shown),
                       icon: const Icon(Icons.palette_outlined, color: Look.cream),
+                    ),
+                  if (shown != null && shown.group == 'Podcast')
+                    IconButton(
+                      tooltip: 'The show',
+                      onPressed: () => Shell.push(ShowPage(
+                          show: Show(
+                              name: shown.shownName,
+                              art: songs.map((t) => t.art).firstWhere((a) => a.isNotEmpty, orElse: () => ''),
+                              feed: Podcasts.feedIn(songs)))),
+                      icon: const Icon(Icons.podcasts_rounded, color: Look.cream),
                     ),
                 ],
               ),

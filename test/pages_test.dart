@@ -18,6 +18,7 @@ import 'package:mixtape/audio.dart';
 import 'package:mixtape/cassette.dart';
 import 'package:mixtape/decor.dart';
 import 'package:mixtape/model.dart';
+import 'package:mixtape/podcasts.dart';
 import 'package:mixtape/rooms.dart' as rooms;
 import 'package:mixtape/store.dart';
 import 'package:mixtape/ui/add_music.dart';
@@ -67,7 +68,7 @@ void main() {
 
   testWidgets('Search: moods to browse, what was searched, suggestions, results and their filters', (tester) async {
     await pumpApp(tester);
-    Shell.goTo(2);
+    Shell.goTo(Shell.searchTab);
     await wait(tester);
     expect(find.text('Browse all'), findsOneWidget);
     await shot(tester, 'search');
@@ -119,7 +120,7 @@ void main() {
 
   testWidgets('The library: as a list, as cassettes, what is on the phone', (tester) async {
     await pumpApp(tester);
-    Shell.goTo(3);
+    Shell.goTo(Shell.libraryTab);
     await wait(tester);
     expect(find.text('Your Library'), findsOneWidget);
     expect(find.text('Night drive'), findsOneWidget);
@@ -485,7 +486,7 @@ void main() {
 
     // Ctrl+F: the search field takes the keys, and Space is a space there
     await ctrl(LogicalKeyboardKey.keyF);
-    expect(Shell.tab.value, 2);
+    expect(Shell.tab.value, Shell.searchTab);
     expect(FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>(), isNotNull);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     await wait(tester);
@@ -495,7 +496,7 @@ void main() {
 
     // Alt+Left goes back the way the phone's back does: from Search to Home
     await ctrl(LogicalKeyboardKey.arrowLeft, alt: true);
-    expect(Shell.tab.value, 0);
+    expect(Shell.tab.value, Shell.homeTab);
 
     // Ctrl+P opens the player, Alt+Left closes it again
     await ctrl(LogicalKeyboardKey.keyP);
@@ -815,14 +816,14 @@ void main() {
       if (App.samples.items.isNotEmpty) await App.samples.show(0).timeout(const Duration(seconds: 20));
     });
     expect(App.samples.items, isNotEmpty, reason: 'the radio of the liked songs filled the feed');
-    Shell.goTo(1);
+    Shell.goTo(Shell.samplesTab);
     // (the music before pauses, the sample comes in: a few rounds of both clocks)
     await wait(tester, rounds: 8);
     expect(find.text('Samples'), findsWidgets);
     expect(find.text('Not for me'), findsWidgets);
     await shot(tester, 'samples');
     // leaving the tab stops the samples; that runs on both clocks, so it gets a few more rounds
-    Shell.goTo(0);
+    Shell.goTo(Shell.homeTab);
     await wait(tester, rounds: 12);
     expect(App.samples.player.playing, isFalse, reason: 'Samples stops when its tab is left');
     await close(tester);
@@ -835,7 +836,7 @@ void main() {
       if (feed.items.length < 3) await feed.more().timeout(const Duration(seconds: 20));
     });
     expect(feed.items.length, greaterThan(2));
-    Shell.goTo(1);
+    Shell.goTo(Shell.samplesTab);
     await wait(tester, rounds: 6);
     final k = feed.index;
     expect(k, greaterThanOrEqualTo(0));
@@ -853,7 +854,7 @@ void main() {
     expect(feed.player.playing, isTrue);
     expect(feed.player.volume, closeTo(1, 0.01));
     await shot(tester, 'samples_next');
-    Shell.goTo(0);
+    Shell.goTo(Shell.homeTab);
     await wait(tester, rounds: 12);
     expect(feed.player.playing, isFalse);
     await close(tester);
@@ -922,6 +923,76 @@ void main() {
     await wait(tester);
     expect(tester.takeException(), isNull, reason: 'the player with big letters');
     await shot(tester, 'player_big_letters');
+    await close(tester);
+  });
+
+  testWidgets('Podcasts: new episodes of the shows you follow, where you left off, the charts, following a show',
+      (tester) async {
+    await pumpApp(tester);
+    Shell.goTo(Shell.podcastsTab);
+    await wait(tester, rounds: 10);
+    expect(find.text('PODCASTS'), findsOneWidget);
+    final lateShow = App.library.tapes['Podcast: Late Show']!;
+    expect(lateShow.songs.length, 6, reason: "the feed's newest episode came onto the tape");
+    expect(lateShow.songs.first.title, 'Ep. 6: Coffee at midnight');
+    expect(find.text('Keep listening'), findsOneWidget, reason: 'one episode is half heard');
+    expect(find.text('New episodes'), findsOneWidget);
+    expect(find.text('Ep. 6: Coffee at midnight'), findsOneWidget);
+    expect(find.text('Your shows'), findsOneWidget);
+    await shot(tester, 'podcasts');
+
+    await tester.dragFrom(const Offset(206, 640), const Offset(0, -1400));
+    await wait(tester, rounds: 6);
+    expect(find.text('Top podcasts'), findsOneWidget);
+    expect(find.text('Night Shift Notes'), findsOneWidget);
+    expect(find.text('Comedy'), findsWidgets, reason: 'the categories to pick');
+    await shot(tester, 'podcasts_charts');
+
+    // a show from the charts: its feed comes from the directory by its id, then every episode
+    await tester.tap(find.text('Night Shift Notes'));
+    await wait(tester, rounds: 10);
+    expect(find.text('9 episodes'), findsOneWidget);
+    expect(find.text('Follow'), findsOneWidget);
+    await shot(tester, 'podcast_show');
+    await tester.tap(find.text('Follow'));
+    await wait(tester);
+    final followed = App.library.tapes['Podcast: Night Shift Notes'];
+    expect(followed?.songs.length, 9);
+    expect(followed!.songs.first.extra['feed'], nightShiftFeed);
+    expect(Podcasts.dateOf(followed.songs.first), greaterThan(Podcasts.dateOf(followed.songs.last)));
+    expect(followed.songs.first.extra.containsKey('about'), isFalse, reason: 'the tape leaves what episodes are about to the feed');
+    expect(find.text('Following'), findsOneWidget);
+
+    // an episode plays, and goes on from where it was left
+    final second = followed.songs[1];
+    Places.the.put(second.ref, 600, second.dur);
+    await tester.tap(find.text(second.title).first);
+    await wait(tester, rounds: 6);
+    expect(App.audio.current?.ref, second.ref);
+    expect(Places.the.resumeAt(second), const Duration(seconds: 597));
+
+    // heard, from its menu
+    await tester.longPress(find.text(followed.songs[2].title).first);
+    await wait(tester);
+    await tester.tap(find.text('Heard it'));
+    await wait(tester);
+    expect(Places.the.heard(followed.songs[2].ref), isTrue);
+
+    // not following any more: the tape goes
+    await tester.tap(find.text('Following'));
+    await wait(tester);
+    expect(App.library.tapes.containsKey('Podcast: Night Shift Notes'), isFalse);
+    await tester.pageBack();
+    await wait(tester);
+
+    // searching the directory
+    await tester.dragFrom(const Offset(206, 300), const Offset(0, 2000));
+    await wait(tester);
+    await tester.enterText(find.byType(TextField), 'kitchen');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await wait(tester, rounds: 6);
+    expect(find.text('Kitchen Table Science'), findsOneWidget);
+    await shot(tester, 'podcasts_search');
     await close(tester);
   });
 }

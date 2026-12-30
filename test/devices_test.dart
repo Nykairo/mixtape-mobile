@@ -16,9 +16,11 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mixtape/app.dart';
+import 'package:mixtape/podcasts.dart';
 import 'package:mixtape/rooms.dart' as rooms;
 import 'package:mixtape/ui/now_playing.dart';
 import 'package:mixtape/ui/pages.dart';
+import 'package:mixtape/ui/podcasts_page.dart';
 import 'package:mixtape/ui/profile_page.dart';
 import 'package:mixtape/ui/settings_page.dart';
 import 'package:mixtape/ui/shell.dart';
@@ -174,7 +176,7 @@ void main() {
 
   testWidgets('Search', (tester) async {
     await start(tester);
-    Shell.goTo(2);
+    Shell.goTo(Shell.searchTab);
     await look(tester, 'search');
     await tester.tap(find.byType(TextField));
     await tester.pump();
@@ -208,9 +210,26 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('Podcasts', (tester) async {
+    await start(tester);
+    Shell.goTo(Shell.podcastsTab);
+    await wait(tester, rounds: 8);
+    await look(tester, 'podcasts');
+    await scroll(tester, 0.8);
+    await look(tester, 'podcasts_2');
+    await scroll(tester, 0.9);
+    await look(tester, 'podcasts_3');
+    Shell.push(const ShowPage(show: Show(name: 'Night Shift Notes', apple: '1001')));
+    await wait(tester, rounds: 8);
+    await look(tester, 'podcast_show');
+    await scroll(tester, 0.7);
+    await look(tester, 'podcast_show_2');
+    await close(tester);
+  });
+
   testWidgets('Library', (tester) async {
     await start(tester);
-    Shell.goTo(3);
+    Shell.goTo(Shell.libraryTab);
     await look(tester, 'library');
     await tester.tap(find.byTooltip('As cassettes'));
     await look(tester, 'library_cassettes');
@@ -413,9 +432,9 @@ void main() {
       await App.samples.more().timeout(const Duration(seconds: 20));
       if (App.samples.items.isNotEmpty) await App.samples.show(0).timeout(const Duration(seconds: 20));
     });
-    Shell.goTo(1);
+    Shell.goTo(Shell.samplesTab);
     await look(tester, 'samples');
-    Shell.goTo(0);
+    Shell.goTo(Shell.homeTab);
     await wait(tester, rounds: 12);
     await close(tester);
   });

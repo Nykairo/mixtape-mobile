@@ -46,7 +46,7 @@ class _SamplesPageState extends State<SamplesPage> {
 
   /// Samples plays only while its tab shows: opening it pauses the music, leaving it brings it back.
   Future<void> _tabChanged() async {
-    final on = Shell.tab.value == 1;
+    final on = Shell.tab.value == Shell.samplesTab;
     if (on == _shown) return;
     _shown = on;
     if (on) {
@@ -328,7 +328,7 @@ class _SampleCard extends StatelessWidget {
                   if (away != null) {
                     away();
                   } else {
-                    Shell.goTo(0);
+                    Shell.goTo(Shell.homeTab);
                   }
                 }),
               ),

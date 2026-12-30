@@ -19,6 +19,7 @@ import 'library.dart';
 import 'look.dart';
 import 'mend.dart';
 import 'phone.dart';
+import 'podcasts.dart';
 import 'scrobble.dart';
 import 'settings.dart';
 import 'store.dart';
@@ -42,6 +43,7 @@ Future<void> main() async {
   await history.load();
   await Downloads.the.load(); // before the music: saved songs play from their files
   await Links.load(); // where songs streamed from last time: the first song starts at once
+  await Places.the.load(); // where each podcast episode was left
   await PhoneInfo.the.load();
   if (PhoneInfo.the.lowRam) {
     // a phone with little memory keeps fewer covers decoded (one that's needed again is fetched again)
@@ -109,6 +111,7 @@ Future<void> main() async {
   HomeWidgets.start();
   if (account.signedIn) library.sync();
   Mend.soon(); // songs that lost their artist get it back, a while after the start
+  refreshPodcastsSoon(library); // new episodes of the shows you follow, once the start is over
 }
 
 class MixtapeApp extends StatefulWidget {

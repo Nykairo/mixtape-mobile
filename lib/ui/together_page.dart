@@ -474,7 +474,7 @@ class _TogetherPageState extends State<TogetherPage> {
       FilledButton.tonalIcon(
         onPressed: () {
           Navigator.of(context).pop();
-          Shell.goTo(2);
+          Shell.goTo(Shell.searchTab);
         },
         icon: const Icon(Icons.search_rounded),
         label: Text(t.canSteer ? 'Find songs for the queue' : 'Find a song to ask for'),

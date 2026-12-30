@@ -1,5 +1,5 @@
 /// Adding music from elsewhere: a playlist from Spotify, YouTube, YouTube Music or Deezer (or a pasted
-/// list) made into a tape, a podcast with its newest episodes, and music files on the phone itself.
+/// list) made into a tape, and music files on the phone itself; podcasts are found on their own tab.
 /// Library's + opens them all, and a list's link pasted into the search box comes here by itself.
 library;
 
@@ -11,7 +11,6 @@ import '../app.dart';
 import '../importer.dart';
 import '../look.dart';
 import '../model.dart';
-import '../podcasts.dart';
 import 'shell.dart';
 import 'tape_page.dart';
 import 'widgets.dart';
@@ -50,7 +49,7 @@ Future<void> addMusic(BuildContext context, {required VoidCallback newTape}) asy
     case 1:
       Shell.push(const ImportPage());
     case 2:
-      Shell.push(const PodcastPage());
+      Shell.goTo(Shell.podcastsTab); // find it there, by name or by its RSS link
     case 3:
       await playPhoneFiles(await MixtapeNative.pickMusic());
   }
@@ -259,140 +258,3 @@ class _ImportPageState extends State<ImportPage> {
   }
 }
 
-// ---------------------------------------------------------------- podcasts
-
-class PodcastPage extends StatefulWidget {
-  const PodcastPage({super.key});
-
-  @override
-  State<PodcastPage> createState() => _PodcastPageState();
-}
-
-class _PodcastPageState extends State<PodcastPage> {
-  final _field = TextEditingController();
-  List<Show>? _shows;
-  bool _busy = false;
-  String _trouble = '';
-
-  @override
-  void dispose() {
-    _field.dispose();
-    super.dispose();
-  }
-
-  Future<void> _search() async {
-    final q = _field.text.trim();
-    if (q.isEmpty) return;
-    FocusScope.of(context).unfocus();
-    if (q.startsWith('http')) return _add(q, '');
-    setState(() {
-      _busy = true;
-      _trouble = '';
-    });
-    try {
-      final shows = await Podcasts.search(q);
-      if (!mounted) return;
-      setState(() {
-        _shows = shows;
-        if (shows.isEmpty) _trouble = 'No podcast by that name. Try other words, or paste its RSS link.';
-      });
-    } on PodcastTrouble catch (e) {
-      if (mounted) setState(() => _trouble = e.why);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _add(String feed, String name) async {
-    setState(() {
-      _busy = true;
-      _trouble = '';
-    });
-    try {
-      final (title, episodes) = await Podcasts.episodes(feed);
-      if (!mounted) return;
-      final lib = App.library;
-      final show = 'Podcast: ${name.isEmpty ? title : name}';
-      // one tape per show: added again, the new episodes go on the one there is
-      final have = lib.tapes[show];
-      final Tape tape;
-      if (have != null) {
-        lib.addTo(have, episodes);
-        tape = have;
-      } else {
-        tape = lib.newTape(show, songs: episodes);
-      }
-      Navigator.of(context).pop();
-      Shell.push(TapePage(tape: tape));
-    } on PodcastTrouble catch (e) {
-      if (mounted) setState(() => _trouble = e.why);
-    } on Object {
-      if (mounted) setState(() => _trouble = "That isn't a podcast feed Mixtape can read.");
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final shows = _shows;
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Look.bg,
-        surfaceTintColor: Colors.transparent,
-        title: Text('Add a podcast', style: Look.ui(19, weight: FontWeight.w800)),
-      ),
-      body: SafeArea(
-        top: false,
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: TextField(
-              controller: _field,
-              textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _search(),
-              style: Look.ui(16),
-              decoration: InputDecoration(
-                hintText: "A podcast's name, or its RSS link",
-                prefixIcon: const Icon(Icons.search_rounded),
-                filled: true,
-                fillColor: Look.raised,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(28), borderSide: BorderSide.none),
-              ),
-            ),
-          ),
-          if (_busy) const LinearProgressIndicator(minHeight: 2),
-          if (_trouble.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Text(_trouble, textAlign: TextAlign.center, style: Look.ui(14.5, color: Look.muted, height: 1.4)),
-            ),
-          Expanded(
-            child: shows == null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(28),
-                      child: Text('The newest 50 episodes go on a tape of their own, on the computer too.',
-                          textAlign: TextAlign.center, style: Look.ui(14.5, color: Look.muted, height: 1.4)),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.only(bottom: 24),
-                    itemCount: shows.length,
-                    itemBuilder: (context, k) {
-                      final s = shows[k];
-                      return ListTile(
-                        leading: Pic(s.art, size: 52, radius: 8, icon: Icons.podcasts_rounded),
-                        title: Text(s.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: Look.ui(15.5, weight: FontWeight.w600)),
-                        subtitle: Text(s.by, maxLines: 1, overflow: TextOverflow.ellipsis, style: Look.ui(13, color: Look.muted)),
-                        trailing: const Icon(Icons.add_circle_outline_rounded, color: Look.cream),
-                        onTap: _busy ? null : () => _add(s.feed, s.name),
-                      );
-                    },
-                  ),
-          ),
-        ]),
-      ),
-    );
-  }
-}

@@ -1,4 +1,4 @@
-/// The frame around every page: four tabs (Home, Samples, Search, Library), each with its own pages, the
+/// The frame around every page: five tabs (Home, Samples, Search, Podcasts, Library), each with its own pages, the
 /// little player above them (in the color of what plays; swipe it for the next or the last song), and
 /// a strip that says when you're in a room or listening along.
 library;
@@ -15,6 +15,7 @@ import '../model.dart';
 import 'home.dart';
 import 'library_page.dart';
 import 'now_playing.dart';
+import 'podcasts_page.dart';
 import 'samples_page.dart';
 import 'search.dart';
 import 'tint.dart';
@@ -25,6 +26,8 @@ class Shell extends StatefulWidget {
   const Shell({super.key});
 
   static final stateKey = GlobalKey<ShellState>();
+
+  static const homeTab = 0, samplesTab = 1, searchTab = 2, podcastsTab = 3, libraryTab = 4;
 
   /// Which tab shows (Samples plays only while it does).
   static final tab = ValueNotifier<int>(0);
@@ -41,10 +44,10 @@ class Shell extends StatefulWidget {
 
 class ShellState extends State<Shell> {
   int _tab = 0;
-  final _keys = List.generate(4, (_) => GlobalKey<NavigatorState>());
+  final _keys = List.generate(5, (_) => GlobalKey<NavigatorState>());
   final _subs = <StreamSubscription<Object?>>[];
 
-  static const _pages = <Widget>[HomePage(), SamplesPage(), SearchPage(), LibraryPage()];
+  static const _pages = <Widget>[HomePage(), SamplesPage(), SearchPage(), PodcastsPage(), LibraryPage()];
 
   @override
   void initState() {
@@ -83,8 +86,8 @@ class ShellState extends State<Shell> {
     final nav = _keys[_tab].currentState;
     if (nav != null && nav.canPop()) {
       nav.pop();
-    } else if (_tab != 0) {
-      _go(0);
+    } else if (_tab != Shell.homeTab) {
+      _go(Shell.homeTab);
     } else {
       SystemNavigator.pop(); // the music keeps playing in its service
     }
@@ -92,7 +95,7 @@ class ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext context) {
-    final samples = _tab == 1;
+    final samples = _tab == Shell.samplesTab;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -103,7 +106,7 @@ class ShellState extends State<Shell> {
         body: IndexedStack(
           index: _tab,
           children: [
-            for (var k = 0; k < 4; k++)
+            for (var k = 0; k < _pages.length; k++)
               HeroControllerScope.none(
                 child: Navigator(
                   key: _keys[k],
@@ -154,6 +157,7 @@ class _NavBar extends StatelessWidget {
     (Icons.home_outlined, Icons.home_rounded, 'Home'),
     (Icons.auto_awesome_outlined, Icons.auto_awesome_rounded, 'Samples'),
     (Icons.search_rounded, Icons.manage_search_rounded, 'Search'),
+    (Icons.podcasts_outlined, Icons.podcasts_rounded, 'Podcasts'),
     (Icons.library_music_outlined, Icons.library_music_rounded, 'Library'),
   ];
 

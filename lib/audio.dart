@@ -19,6 +19,7 @@ import 'package:just_audio/just_audio.dart';
 import 'blend.dart';
 import 'downloads.dart';
 import 'model.dart';
+import 'podcasts.dart';
 import 'store.dart';
 import 'youtube.dart';
 
@@ -413,6 +414,11 @@ class MixtapeAudio extends BaseAudioHandler with QueueHandler, SeekHandler {
   Timer? _keep;
   Timer? _sleep;
   String _lastStarted = '';
+
+  /// The podcast episode that plays, how far in it is, and when that was last kept (see _notePlace).
+  Track? _episode;
+  Duration _episodeAt = Duration.zero;
+  DateTime _episodeKept = DateTime(2000);
   Track? _heard;
   DateTime _heardFrom = DateTime.now();
   final _heardClock = Stopwatch();
@@ -467,9 +473,11 @@ class MixtapeAudio extends BaseAudioHandler with QueueHandler, SeekHandler {
       } else {
         _heardClock.stop();
         _saveSession();
+        _keepPlace();
       }
     });
     _player.positionStream.listen(_nearTheEnd);
+    _player.positionStream.listen(_notePlace);
     await _restore();
   }
 
@@ -628,6 +636,16 @@ class MixtapeAudio extends BaseAudioHandler with QueueHandler, SeekHandler {
     if (t.id != _lastStarted) {
       _lastStarted = t.id;
       _retries = 0;
+      final resume = t.src == 'pod' ? Places.the.resumeAt(t) : Duration.zero;
+      final was = _episode;
+      if (was != null && was.id != t.id) _keepPlace(); // where the last episode was left
+      if (was?.id != t.id) {
+        _episode = t.src == 'pod' ? t : null;
+        _episodeAt = Duration.zero;
+      }
+      if (resume > Duration.zero && _player.position < const Duration(seconds: 2)) {
+        _player.seek(resume).catchError((Object _) {}).ignore(); // on from where it was left
+      }
       _countHeard(t);
       onPlayed?.call(t);
       _saveSession();
@@ -1055,6 +1073,27 @@ class MixtapeAudio extends BaseAudioHandler with QueueHandler, SeekHandler {
   }
 
   /// The end of the song the sleep timer waits for: paused right there, the next song ready.
+  /// Where a podcast episode is, kept every ten seconds while it plays (and when it pauses or another
+  /// one takes over), so it goes on from there the next time.
+  void _notePlace(Duration pos) {
+    final t = current;
+    if (t == null || t.src != 'pod') return;
+    if (_episode?.id != t.id) {
+      _keepPlace();
+      _episode = t;
+    }
+    _episodeAt = pos;
+    if (_player.playing && DateTime.now().difference(_episodeKept) > const Duration(seconds: 10)) _keepPlace();
+  }
+
+  void _keepPlace() {
+    final t = _episode;
+    if (t == null) return;
+    _episodeKept = DateTime.now();
+    final dur = t.dur > 0 ? t.dur : (current?.id == t.id ? _player.duration?.inSeconds ?? 0 : 0);
+    Places.the.put(t.ref, _episodeAt.inMilliseconds / 1000, dur);
+  }
+
   void _nearTheEnd(Duration pos) {
     _lookAhead(pos);
     if (!sleepAtEnd || !_player.playing) return;

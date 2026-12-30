@@ -232,6 +232,15 @@ class Library extends ChangeNotifier {
     return fresh.length;
   }
 
+  /// A tape's songs, all at once (a podcast brought up to date with its feed).
+  void setSongs(Tape tape, List<Track> songs) {
+    tape.songs = [
+      for (final t in songs)
+        if (!t.fromPhone) t,
+    ];
+    _changed();
+  }
+
   void removeAt(Tape tape, int index) {
     if (index < 0 || index >= tape.songs.length) return;
     tape.songs.removeAt(index);

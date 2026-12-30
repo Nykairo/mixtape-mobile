@@ -24,6 +24,7 @@ import 'package:mixtape/look.dart';
 import 'package:mixtape/lyrics.dart';
 import 'package:mixtape/model.dart';
 import 'package:mixtape/music.dart';
+import 'package:mixtape/podcasts.dart';
 import 'package:mixtape/settings.dart';
 import 'package:mixtape/store.dart';
 import 'package:mixtape/together.dart';
@@ -143,6 +144,125 @@ class FakeAccount extends Account {
 
 Map<String, Object?> fixture(String name) =>
     Map<String, Object?>.from(jsonDecode(File('test/fixtures/$name.json').readAsStringSync()) as Map);
+
+// ---------------------------------------------------------------- podcasts
+
+const lateShowFeed = 'https://feeds.example.com/late-show.xml';
+const nightShiftFeed = 'https://feeds.example.com/night-shift-notes.xml';
+
+/// Shows the charts and the search know, with their directory ids: made up, all of them.
+const podcastShows = [
+  ('1001', 'Night Shift Notes', 'Ada Moreno', 'Society & Culture'),
+  ('1002', 'Late Show', 'The Late Crew', 'Comedy'),
+  ('1003', 'Signal and Noise', 'Felix Brandt', 'Technology'),
+  ('1004', 'Kitchen Table Science', 'Priya and Tom', 'Science'),
+  ('1005', 'The Long Way Round', 'Jonas Weller', 'History'),
+  ('1006', 'Small Hours', 'Mira Kovac', 'Fiction'),
+  ('1007', 'Field Recordings', 'Open Air Collective', 'Music'),
+  ('1008', 'Deep Cuts Radio', 'Sam Okafor', 'Music'),
+];
+
+const _episodeTitles = [
+  'Coffee at midnight',
+  "The tape that wouldn't stop",
+  'Room tone',
+  'Two cities, one song',
+  'What the radio forgot',
+  'Static',
+];
+
+/// A show's feed with [count] episodes, the newest [newest] days ago and one every three days before it,
+/// so "new" stays new whenever the tests run.
+String podcastFeed(String name, String by, String slug, {int count = 6, int newest = 1}) {
+  final now = DateTime.now().toUtc();
+  final items = StringBuffer();
+  for (var k = 0; k < count; k++) {
+    final day = now.subtract(Duration(days: newest + k * 3, hours: 2));
+    final n = count - k;
+    items
+      ..write('<item><title><![CDATA[Ep. $n: ${_episodeTitles[k % _episodeTitles.length]}]]></title>')
+      ..write('<pubDate>${HttpDate.format(day)}</pubDate>')
+      ..write('<enclosure url="https://cdn.example.com/$slug-$n.mp3" type="audio/mpeg" length="1"/>')
+      ..write('<itunes:duration>${2400 + k * 317}</itunes:duration>')
+      ..write('<description><![CDATA[<p>In episode $n we talk about late trains, <b>old tapes</b> and the people '
+          'who still make them.</p><p>Music by the band.</p>]]></description></item>\n');
+  }
+  return '<?xml version="1.0"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" '
+      'xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel>'
+      '<title>$name</title><itunes:author>$by</itunes:author><itunes:category text="Comedy"/>'
+      '<description>A show about the small hours, the people awake in them and what they listen to. New episodes '
+      'every few days.</description>\n$items</channel></rss>';
+}
+
+Map<String, Object?> podcastCharts() => {
+      'feed': {
+        'entry': [
+          for (final (id, name, by, genre) in podcastShows)
+            {
+              'im:name': {'label': name},
+              'im:artist': {'label': by},
+              'im:image': [
+                {'label': 'https://pictures.example.com/$id/55x55bb.png'},
+                {'label': 'https://pictures.example.com/$id/170x170bb.png'},
+              ],
+              'id': {
+                'label': 'https://podcasts.example.com/$id',
+                'attributes': {'im:id': id},
+              },
+              'category': {
+                'attributes': {'label': genre},
+              },
+            },
+        ],
+      },
+    };
+
+String _feedOf(String id) => switch (id) {
+      '1001' => nightShiftFeed,
+      '1002' => lateShowFeed,
+      _ => 'https://feeds.example.com/$id.xml',
+    };
+
+/// Apple's directory and the feeds, made up: which answer goes with which question.
+Future<http.Response> podcastAnswers(http.Request request) async {
+  final url = request.url;
+  http.Response json(Object? body) =>
+      http.Response.bytes(utf8.encode(jsonEncode(body)), 200, headers: const {'content-type': 'application/json'});
+  Map<String, Object?> result((String, String, String, String) show) => {
+        'collectionId': int.parse(show.$1),
+        'collectionName': show.$2,
+        'artistName': show.$3,
+        'primaryGenreName': show.$4,
+        'feedUrl': _feedOf(show.$1),
+      };
+  if (url.host == 'itunes.apple.com' && url.path.contains('/rss/toppodcasts')) return json(podcastCharts());
+  if (url.host == 'itunes.apple.com' && url.path == '/search') {
+    final words = (url.queryParameters['term'] ?? '').toLowerCase().split(' ').where((w) => w.length > 2);
+    return json({
+      'results': [
+        for (final show in podcastShows)
+          if (words.any((w) => show.$2.toLowerCase().contains(w))) result(show),
+      ],
+    });
+  }
+  if (url.host == 'itunes.apple.com' && url.path == '/lookup') {
+    final show = podcastShows.where((s) => s.$1 == url.queryParameters['id']);
+    return json({
+      'results': [
+        if (show.isNotEmpty) result(show.first),
+      ],
+    });
+  }
+  if ('$url' == lateShowFeed) return http.Response(podcastFeed('Late Show', 'The Late Crew', 'late-show'), 200);
+  if ('$url' == nightShiftFeed) {
+    return http.Response(podcastFeed('Night Shift Notes', 'Ada Moreno', 'night-shift', count: 9, newest: 2), 200);
+  }
+  if (url.host == 'feeds.example.com') {
+    final show = podcastShows.where((s) => '${s.$1}.xml' == url.pathSegments.last);
+    if (show.isNotEmpty) return http.Response(podcastFeed(show.first.$2, show.first.$3, show.first.$1), 200);
+  }
+  return http.Response('', 404);
+}
 
 /// YouTube Music, from the files: which answer goes with which question.
 Future<http.Response> _youtube(http.Request request) async {
@@ -321,6 +441,7 @@ class Box {
     await Store.open(at: dir);
     YouTube.inner = InnerTube(client: MockClient(_youtube));
     LyricsFinder.the = LyricsFinder(client: MockClient((_) async => http.Response('', 404)));
+    Podcasts.client = MockClient(podcastAnswers);
     songs = [for (final i in parseSearch(fixture('search_songs')).items) i.track];
 
     final settings = Settings();
@@ -343,7 +464,10 @@ class Box {
       paper: 4,
     );
     library.newTape('Sunday morning', songs: songs.skip(2).take(4).toList());
-    library.newTape('Podcast: Late Show', songs: songs.skip(12).take(2).toList());
+    // a show followed a while ago: its tape lacks the newest episode, which the feed has by now
+    final lateShow = Podcasts.parse(podcastFeed('Late Show', 'The Late Crew', 'late-show'), feed: lateShowFeed);
+    library.newTape('Podcast: Late Show', songs: Podcasts.forTape(lateShow.episodes.skip(1)));
+    Places.the.put(lateShow.episodes[2].ref, 1260, lateShow.episodes[2].dur); // and one of them half heard
     library.pin('Road trip', true);
     for (final t in songs.skip(1).take(7)) {
       library.toggleLike(t);
@@ -417,7 +541,7 @@ Future<void> pumpApp(WidgetTester tester,
   tester.view.padding = pad;
   tester.view.viewPadding = pad;
   addTearDown(tester.view.reset);
-  Shell.tab.value = 0;
+  Shell.tab.value = Shell.homeTab;
   await tester.pumpWidget(MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: Look.theme(),
