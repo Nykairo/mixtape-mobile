@@ -13,6 +13,8 @@ import '../look.dart';
 import '../model.dart';
 import '../music.dart';
 import '../phone.dart';
+import '../recommend.dart';
+import '../taste.dart' show reason;
 import 'bars.dart';
 import 'pages.dart';
 import 'settings_page.dart';
@@ -38,6 +40,8 @@ class _HomePageState extends State<HomePage> {
   List<Track> _picks = const [];
   List<Track> _discover = const [];
   String _picksFor = '';
+  String _why = '';
+  DateTime _pickedAt = DateTime(2000);
 
   @override
   void initState() {
@@ -59,43 +63,26 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Quick picks: radio from what played lately and what you like, mixed, without repeats and at most
-  /// two songs per artist. Discover: the ones of those you never played.
+  /// Quick picks and Discover (recommend.dart), made again when something else played or was liked.
   Future<void> _loadPicks({bool fresh = false}) async {
     final lib = App.library;
-    final seeds = <Track>[
-      for (final t in [...lib.recent.take(6), ...lib.liked.reversed.take(6)])
-        if (t.src == 'yt') t,
-    ];
-    final key = seeds.take(3).map((t) => t.id).join();
-    if (seeds.isEmpty || (key == _picksFor && !fresh)) return;
+    final key = [...lib.recent.take(2), ...lib.liked.reversed.take(1)].map((t) => t.id).join();
+    if (key.isEmpty || (key == _picksFor && !fresh)) return;
+    final first = _picksFor.isEmpty;
     _picksFor = key;
-    final pool = <Track>[];
-    for (final s in seeds.take(3)) {
-      try {
-        pool.addAll((await Music.next(s.ref)).songs.skip(1));
-      } on Object {
-        continue;
-      }
-    }
-    final rng = Random(DateTime.now().hour + DateTime.now().day * 24);
-    pool.shuffle(rng);
-    final known = {for (final t in lib.liked) t.id, for (final t in lib.recent) t.id};
-    final seen = <String>{};
-    final perArtist = <String, int>{};
-    final picks = <Track>[], discover = <Track>[];
-    for (final t in pool) {
-      final a = t.artist.toLowerCase();
-      if (lib.isHidden(t) || !seen.add(t.id) || (perArtist[a] ?? 0) >= 2) continue;
-      perArtist[a] = (perArtist[a] ?? 0) + 1;
-      if (picks.length < 20) picks.add(t);
-      if (!known.contains(t.id) && discover.length < 30) discover.add(t);
-    }
-    if (mounted) {
+    // a song that just started doesn't turn the whole page over: that waits for the next pull or hour
+    if (!first && !fresh && _picks.isNotEmpty && DateTime.now().difference(_pickedAt) < const Duration(hours: 1)) return;
+    try {
+      final (picks, discover) = await Recommend.home(again: fresh);
+      if (!mounted || picks.isEmpty) return;
       setState(() {
-        _picks = picks;
-        _discover = discover;
+        _pickedAt = DateTime.now();
+        _why = reason(picks);
+        _picks = [for (final (t, _) in picks) t];
+        _discover = [for (final (t, _) in discover) t];
       });
+    } on Object {
+      _picksFor = ''; // offline: the next look at Home asks again
     }
   }
 
@@ -168,7 +155,7 @@ class _HomePageState extends State<HomePage> {
                   if (!empty) const SliverToBoxAdapter(child: _BackgroundTip()),
                   if (!empty) const SliverToBoxAdapter(child: _RewindNote()),
                   if (_picks.isNotEmpty) ...[
-                    const SliverToBoxAdapter(child: SectionTitle('Quick picks', over: 'Start a radio from a song')),
+                    SliverToBoxAdapter(child: SectionTitle('Quick picks', over: _why)),
                     SliverToBoxAdapter(child: _QuickPicks(_picks)),
                   ],
                   if (tapes.isNotEmpty || lib.liked.isNotEmpty) ...[
@@ -616,7 +603,7 @@ class _QuickPicksState extends State<_QuickPicks> {
                   track: songs[k],
                   current: item?.id == songs[k].id,
                   playing: playing,
-                  onTap: () => App.audio.playSongs([songs[k]], from: '${songs[k].title} radio'),
+                  onTap: () => App.audio.playSongs([songs[k]], from: '${songs[k].title} radio', radioFrom: [songs[k]]),
                 ),
               ),
             for (var k = min(songs.length, c * 4 + 4); k < c * 4 + 4; k++) const Spacer(),

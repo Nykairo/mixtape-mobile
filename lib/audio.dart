@@ -411,6 +411,12 @@ class MixtapeAudio extends BaseAudioHandler with QueueHandler, SeekHandler {
   String from = '';
   String fromTape = '';
 
+  /// The songs a radio grew from (a whole tape's), so it stays with them; empty for everything else.
+  List<Track> radioFrom = const [];
+
+  /// Where songs come from when the queue runs out (recommend.dart), with the queue and [radioFrom].
+  Future<List<Track>> Function(List<Track> queue, List<Track> radioFrom)? more;
+
   Timer? _keep;
   Timer? _sleep;
   String _lastStarted = '';
@@ -505,9 +511,15 @@ class MixtapeAudio extends BaseAudioHandler with QueueHandler, SeekHandler {
 
   /// Plays these songs from [start] (songs that can't play on a phone are left out).
   Future<void> playSongs(List<Track> songs,
-      {int start = 0, bool shuffle = false, Duration? at, String from = '', String tape = ''}) async {
+      {int start = 0,
+      bool shuffle = false,
+      Duration? at,
+      String from = '',
+      String tape = '',
+      List<Track> radioFrom = const []}) async {
     await _ready;
     this.from = from;
+    this.radioFrom = radioFrom;
     fromTape = tape;
     final pick = songs.isEmpty ? null : songs[start.clamp(0, songs.length - 1)];
     final list = [
@@ -675,7 +687,10 @@ class MixtapeAudio extends BaseAudioHandler with QueueHandler, SeekHandler {
     if (!autoplay || steer != null || _filling || _player.loopMode != LoopMode.off || last.src != 'yt') return;
     _filling = true;
     try {
-      final like = await Links.relatedOf(last.ref);
+      final ask = more;
+      var like = const <Track>[];
+      if (ask != null) like = await ask(view.songs, radioFrom).catchError((Object _) => const <Track>[]);
+      if (like.isEmpty) like = await Links.relatedOf(last.ref);
       final have = {for (final t in _songs) t.id};
       final skip = unwanted;
       final fresh = [
@@ -980,6 +995,10 @@ class MixtapeAudio extends BaseAudioHandler with QueueHandler, SeekHandler {
     if (!lost) _lastStarted = songs[index].id; // it played already; coming back doesn't count it again
     from = '${j['from'] ?? ''}';
     fromTape = '${j['from_tape'] ?? ''}';
+    radioFrom = [
+      for (final x in j['radio_from'] is List ? j['radio_from'] as List : const [])
+        if (Track.fromJson(x) case final t?) t,
+    ];
     mediaItem.add(_item(songs[index]));
     if (j['shuffle'] == true) await _player.setShuffleModeEnabled(true);
     final loop = j['loop'];
@@ -1001,6 +1020,7 @@ class MixtapeAudio extends BaseAudioHandler with QueueHandler, SeekHandler {
         'loop': _player.loopMode.index,
         'from': from,
         'from_tape': fromTape,
+        if (radioFrom.isNotEmpty) 'radio_from': [for (final t in radioFrom) t.toJson()],
       });
     } on FileSystemException {
       // a full phone: next time

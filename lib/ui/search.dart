@@ -477,7 +477,7 @@ class _Top extends StatelessWidget {
 
   Future<void> _play(BuildContext context) async {
     if (item.playable) {
-      await App.audio.playSongs([item.track], from: '${item.title} radio');
+      await App.audio.playSongs([item.track], from: '${item.title} radio', radioFrom: [item.track]);
     } else if (item.kind == Kind.artist) {
       try {
         final a = await Music.artist(item.id);

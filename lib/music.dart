@@ -269,6 +269,21 @@ class Music {
       _kept('n:$videoId:$playlist', const Duration(minutes: 20),
           () async => parseNext(await _yt.nextRaw(videoId, playlist: playlist, params: params), videoId));
 
+  /// What's big right now, or nothing when that can't be had (offline, say).
+  static Future<List<Track>> charts() async {
+    try {
+      return await _kept('charts', const Duration(hours: 6), () async {
+        final found = (await search('top hits', filter: 'songs')).items;
+        return [
+          for (final i in found)
+            if (i.kind == Kind.song) i.track,
+        ];
+      });
+    } on Object {
+      return const [];
+    }
+  }
+
   /// Videos on youtube.com itself (not YouTube Music) for a search, as items: the channel as the artist
   /// (without "VEVO"), and official when YouTube marks the channel as the artist's own.
   static Future<List<Item>> webVideos(String query) => _kept('w:$query', const Duration(hours: 6), () async {

@@ -30,7 +30,7 @@ class Sample {
 }
 
 class Samples extends ChangeNotifier {
-  Samples({required this.seeds, required this.known, required this.unwanted, this.batches});
+  Samples({required this.unwanted, this.find, this.batches});
 
   /// One artist's Samples, like on the computer's artist pages: their popular songs first, then the
   /// rest of what they made, then songs from their radio.
@@ -42,8 +42,6 @@ class Samples extends ChangeNotifier {
     ];
     final seed = a.radioSeed.isNotEmpty ? a.radioSeed : (a.songs.isEmpty ? '' : a.songs.first.ref);
     return Samples(
-      seeds: () => const [],
-      known: () => const {},
       unwanted: unwanted,
       batches: (round) async => switch (round) {
         0 => a.songs,
@@ -59,10 +57,9 @@ class Samples extends ChangeNotifier {
     );
   }
 
-  /// Songs to start from (liked and played lately), songs not to offer (known already), and songs the
-  /// person isn't interested in.
-  final List<Track> Function() seeds;
-  final Set<String> Function() known;
+  /// The usual feed's songs, given the ones that showed already (recommend.dart), and songs the person
+  /// isn't interested in.
+  final Future<List<Track>> Function(Set<String> seen)? find;
   final bool Function(Track) unwanted;
 
   /// Where an artist's Samples get their songs from, a batch a round; null for the usual feed.
@@ -108,7 +105,7 @@ class Samples extends ChangeNotifier {
 
   AudioPlayer get player => _players[_on];
 
-  /// More songs at the end of the feed: radio from a couple of songs you like, one song per artist.
+  /// More songs at the end of the feed.
   Future<void> more() async {
     if (loading) return;
     loading = true;
@@ -129,35 +126,11 @@ class Samples extends ChangeNotifier {
         if (items.isEmpty) trouble = 'No songs of theirs turned up. Try again in a moment.';
         return;
       }
-      final from = [
-        for (final t in seeds())
-          if (t.src == 'yt') t,
-      ]..shuffle();
-      final pool = <Track>[];
-      for (final seed in from.take(2)) {
-        pool.addAll((await Music.next(seed.ref)).songs);
-      }
-      if (pool.length < 10) {
-        // nothing to start from yet: what's big right now, from YouTube Music's home page
-        final home = await Music.home();
-        for (final shelf in home.shelves) {
-          final list = shelf.items.where((i) => i.kind == Kind.playlist).toList();
-          if (list.isEmpty) continue;
-          pool.addAll((await Music.list(list[Random().nextInt(list.length)].id)).songs);
-          break;
-        }
-      }
-      pool.shuffle();
-      final skip = known();
-      final artists = <String>{};
       var added = 0;
-      for (final t in pool) {
-        final who = t.artist.split(',').first.toLowerCase();
-        if (t.dur < 60 || t.dur > 600 || skip.contains(t.id) || unwanted(t) || !_seen.add(t.id) || !artists.add(who)) {
-          continue;
-        }
+      for (final t in await find?.call(_seen) ?? const <Track>[]) {
+        if (unwanted(t) || !_seen.add(t.id)) continue;
         items.add(Sample(t));
-        if (++added >= 16) break;
+        added++;
       }
       if (added == 0 && items.isEmpty) trouble = 'No new songs turned up. Like a few songs and try again.';
     } on Object {

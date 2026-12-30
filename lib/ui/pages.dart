@@ -47,7 +47,7 @@ class ColorTop extends StatelessWidget {
   }
 }
 
-/// Play (big), shuffle, save on the phone and save as a tape, under a list's title.
+/// Play (big), shuffle, save on the phone, save as a tape and a radio from it, under a list's title.
 class PlayRow extends StatelessWidget {
   const PlayRow({super.key, required this.songs, required this.from, this.name = '', this.extra = const []});
 
@@ -75,6 +75,12 @@ class PlayRow extends StatelessWidget {
                 },
           icon: const Icon(Icons.library_add_outlined, color: Look.cream),
         ),
+        if (songs.any((t) => t.src == 'yt'))
+          IconButton(
+            tooltip: 'Radio from this',
+            onPressed: () => listRadio(context, name, songs),
+            icon: const Icon(Icons.radio_rounded, color: Look.cream),
+          ),
         ...extra,
         const Spacer(),
         IconButton(

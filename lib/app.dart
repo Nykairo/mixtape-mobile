@@ -8,6 +8,7 @@ import 'audio.dart';
 import 'downloads.dart';
 import 'history.dart';
 import 'library.dart';
+import 'recommend.dart';
 import 'samples.dart';
 import 'settings.dart';
 import 'together.dart';
@@ -29,12 +30,7 @@ class App {
 
   /// Samples, made the first time it opens.
   static Samples get samples => _samples ??= Samples(
-        seeds: () => [...library.liked.reversed.take(80), ...library.recent.take(30)],
-        known: () => {
-          for (final t in library.liked) t.id,
-          for (final t in library.recent) t.id,
-          for (final p in history.plays) p.track.id,
-        },
+        find: Recommend.samples,
         unwanted: library.isHidden,
       );
 }

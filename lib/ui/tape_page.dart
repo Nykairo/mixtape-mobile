@@ -124,12 +124,6 @@ class _TapePageState extends State<TapePage> {
                 from: from,
                 name: name,
                 extra: [
-                  if (shown != null && shown.group == null)
-                    IconButton(
-                      tooltip: 'Tape studio',
-                      onPressed: () => StudioPage.open(context, shown),
-                      icon: const Icon(Icons.palette_outlined, color: Look.cream),
-                    ),
                   if (shown != null && shown.group == 'Podcast')
                     IconButton(
                       tooltip: 'The show',
@@ -274,6 +268,8 @@ Future<void> tapeMenu(BuildContext context, Tape tape) {
                 })),
             if (tape.songs.length > 1)
               _row(Icons.swap_vert_rounded, 'Change the order', () => go(() => EditOrder.open(context, tape))),
+            if (tape.group != 'Podcast' && tape.songs.any((t) => t.src == 'yt'))
+              _row(Icons.radio_rounded, 'Start a radio from this', () => go(() => listRadio(context, tape.shownName, tape.songs))),
             _row(Icons.queue_music_rounded, 'Add all to the queue', () => go(() async {
                   await App.audio.addSongs(tape.songs);
                   if (context.mounted) say(context, 'Added to the queue');

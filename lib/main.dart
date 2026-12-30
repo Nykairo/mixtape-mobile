@@ -20,6 +20,7 @@ import 'look.dart';
 import 'mend.dart';
 import 'phone.dart';
 import 'podcasts.dart';
+import 'recommend.dart';
 import 'scrobble.dart';
 import 'settings.dart';
 import 'store.dart';
@@ -91,9 +92,12 @@ Future<void> main() async {
   };
   audio.onHeard = (t, seconds, started) {
     history.heard(t, seconds, started);
+    if (audio.steer == null) Recommend.skips.heard(t, seconds); // (in a room somebody else may have skipped it)
     scrobbler.heard(t, seconds, started);
   };
   audio.unwanted = library.isHidden;
+  audio.more = Recommend.more;
+  await Recommend.skips.load();
   App.audio = audio;
   App.library = library;
   App.account = account;

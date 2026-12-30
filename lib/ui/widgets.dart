@@ -17,6 +17,7 @@ import '../cassette.dart';
 import '../look.dart';
 import '../model.dart';
 import '../music.dart';
+import '../recommend.dart';
 import 'pages.dart';
 import 'shell.dart';
 
@@ -125,7 +126,7 @@ class SectionTitle extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            if (over.isNotEmpty) Text(over.toUpperCase(), style: Look.cond(12, spacing: 2)),
+            if (over.isNotEmpty) Text(over.toUpperCase(), maxLines: 2, overflow: TextOverflow.ellipsis, style: Look.cond(12, spacing: 2)),
             Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: Look.ui(21, weight: FontWeight.w800)),
           ]),
         ),
@@ -359,7 +360,7 @@ Future<void> songMenu(BuildContext context, Track t, {Tape? tape, int? index}) {
               const Divider(height: 1),
               if (t.src == 'yt')
                 _MenuRow(Icons.radio_rounded, 'Start radio', () {
-                  App.audio.playSongs([t], from: '${t.title} radio');
+                  App.audio.playSongs([t], from: '${t.title} radio', radioFrom: [t]);
                   done('Playing ${t.title}, and songs like it after');
                 }),
               if (t.src == 'yt')
@@ -875,6 +876,7 @@ Future<void> itemMenu(BuildContext context, Item item) async {
             _MenuRow(Icons.play_arrow_rounded, 'Play', () => go('', (s) => App.audio.playSongs(s, from: item.title))),
             _MenuRow(Icons.shuffle_rounded, 'Shuffle play',
                 () => go('', (s) => App.audio.playSongs(s, shuffle: true, from: item.title))),
+            _MenuRow(Icons.radio_rounded, 'Start a radio from this', () => go('', (s) => listRadio(context, item.title, s))),
             _MenuRow(Icons.playlist_play_rounded, 'Play next', () => go('Plays after this one', (s) async {
                   for (final t in s.reversed) {
                     await App.audio.playNext(t);
@@ -892,6 +894,17 @@ Future<void> itemMenu(BuildContext context, Item item) async {
       );
     },
   );
+}
+
+/// A radio from a whole list (a tape, an album, a playlist), not only from its first song.
+Future<void> listRadio(BuildContext context, String title, List<Track> songs) async {
+  say(context, 'Tuning in to $title radio…');
+  try {
+    final on = await Recommend.playRadio(title, songs);
+    if (context.mounted) say(context, on ? '$title radio is on, from the whole list' : 'No songs like that turned up. Try another list.');
+  } on Object {
+    if (context.mounted) say(context, "Couldn't start a radio right now. Check the internet connection.");
+  }
 }
 
 /// An artist's radio: YouTube Music's mix for them, from the song it starts with.
