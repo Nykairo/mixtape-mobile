@@ -1,3 +1,9 @@
+**New in 0.3.4**
+
+- A Podcasts tab: find shows by name or by their RSS link, your country's charts by category, follow a show and its new episodes come in by themselves. Every episode goes on where you stopped.
+- Better recommendations: Quick picks, Discover and Samples go by what you play (lately more than long ago), like, put on tapes and skip early. A song the radios of several of your songs agree on comes first, hits that fit nobody in particular stay back, and no artist fills the list. It's worked out on the phone and stays there.
+- A radio from a whole list: tapes, liked songs, albums and playlists have a radio key. It starts from up to eight songs by different artists on the list and keeps to it when more songs are needed.
+
 **New in 0.3.3**
 
 - Songs start much sooner: the quick way asks first, and on Android NewPipe only steps in when that is slow or goes wrong. The first song after a restart plays at once, and a finger on a song looks it up before the tap is through.

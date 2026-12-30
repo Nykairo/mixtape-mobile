@@ -42,6 +42,7 @@ With a free Apple ID the signature lasts seven days, and AltStore or SideStore r
 - **Between songs**: a crossfade in the computer's four shapes (smooth, linear, DJ, gentle), albums
   that play straight through, and a radio that keeps going with songs like the last ones (the songs,
   not their videos). Every song has "Songs like this" and a radio, every artist a radio and Samples.
+  A tape, album or playlist has a radio too, grown from songs all over it.
 - **Samples**: one song at a time on the whole screen, from its best half minute; then the next one
   comes by itself and the two run into each other, or you flick on sooner. Like it, put it on a tape,
   play it whole or say it's not for you. The music that was on waits and carries on after.
@@ -57,8 +58,8 @@ With a free Apple ID the signature lasts seven days, and AltStore or SideStore r
   computer too, and the other way round. Pin tapes to the top, sort them, see them as a list or as
   cassettes.
 - **Add music**: playlists from Spotify, YouTube, YouTube Music and Deezer (or a CSV file, or a list of
-  songs) become tapes; podcasts come in with their newest episodes; music files on the phone play
-  right away (also opened with Mixtape from the files app, or shared to it).
+  songs) become tapes; music files on the phone play right away (also opened with Mixtape from the files
+  app, or shared to it).
 - **Your listening**: minutes, top songs and artists, the hours you listen at, your streak, and Rewind
   for this month, last month and the year, told in cards you tap through and ending on a J-card to
   share or turn into a tape. What you play can go to ListenBrainz.
@@ -66,6 +67,10 @@ With a free Apple ID the signature lasts seven days, and AltStore or SideStore r
   show; anyone else's to look up, listen along with or invite.
 - **Your library in a file**: the same file as the computer's Export library (Ctrl+E there), saved
   from Settings or taken in from one.
+- **Podcasts**: a tab with the shows you follow, their new episodes, where you left off, the charts and a
+  search. Episodes go on where you stopped.
+- **Made for you**: Quick picks, Discover and Samples go by what you play, like and skip, worked out on
+  the phone (`lib/taste.dart`).
 - **Not interested**: a song you don't want stops coming up in mixes, radios and Samples.
 - **Widgets**: Cassette, Now playing, Cover, My tapes and a mini player for the home screen on Android;
   the first four on the iPhone too, and the mini player on its lock screen.
