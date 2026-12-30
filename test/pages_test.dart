@@ -971,12 +971,17 @@ void main() {
     expect(App.audio.current?.ref, second.ref);
     expect(Places.the.resumeAt(second), const Duration(seconds: 597));
 
-    // heard, from its menu
+    // heard, from its menu (the list goes up a bit, out from under the little player)
+    await tester.dragFrom(const Offset(206, 600), const Offset(0, -160));
+    await wait(tester);
     await tester.longPress(find.text(followed.songs[2].title).first);
     await wait(tester);
     await tester.tap(find.text('Heard it'));
     await wait(tester);
     expect(Places.the.heard(followed.songs[2].ref), isTrue);
+
+    await tester.dragFrom(const Offset(206, 500), const Offset(0, 400));
+    await wait(tester);
 
     // not following any more: the tape goes
     await tester.tap(find.text('Following'));

@@ -1,7 +1,7 @@
 /// Podcasts: finding shows (Apple's podcast directory and its charts), reading their feeds, the shows
 /// you follow and where you stopped in each episode.
 ///
-/// A show you follow is a tape called "Podcast: <name>" holding its newest episodes, the way the
+/// A show you follow is a tape called "Podcast: (its name)" holding its newest episodes, the way the
 /// computer has kept podcasts since 3.0, so the computer and the account know about it too. Its
 /// episodes carry the feed they came from ('feed') and the day they came out ('date', in unix seconds),
 /// so the tape can be brought up to date. Where you stopped in an episode stays on the phone.
